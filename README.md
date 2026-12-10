@@ -18,4 +18,10 @@ Sign and notarize installer packages for public distribution as described in the
 
 ## License
 
+See [CHANGELOG.md](CHANGELOG.md) for release notes and screenshots. The release workflow builds a universal installer, runs the native regression checks, and attaches the package, screenshots, changelog, and SHA-256 checksums to a GitHub Release. The default automated package is an unsigned, unnotarized development build.
+
+![Installed applications in list view](Screenshots/list.png)
+
+![Installed applications in grid view](Screenshots/grid.png)
+
 [MIT](LICENSE)
