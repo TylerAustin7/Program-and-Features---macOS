@@ -21,6 +21,10 @@ def main():
     args = parser.parse_args()
     if bool(args.installer_identity) != bool(args.application_identity):
         parser.error('A distribution package requires both Application and Installer identities.')
+    if args.installer_identity and not args.installer_identity.startswith('Developer ID Installer:'):
+        parser.error('GitHub distribution requires Developer ID Installer, not a Mac App Store installer certificate.')
+    if args.application_identity and not args.application_identity.startswith('Developer ID Application:'):
+        parser.error('Distribution plug-ins require Developer ID Application.')
     source = args.preference_pane.resolve()
     output = args.output.resolve()
     # Packaging must never replace a resource (or executable) in its signed input.
@@ -38,6 +42,8 @@ def main():
         signature = subprocess.run(['/usr/bin/codesign', '-d', '--verbose=4', str(source)], capture_output=True, text=True, check=True).stderr
         if 'Authority=Developer ID Application:' not in signature:
             parser.error('Distribution requires a Developer ID Application signed Release payload.')
+        if 'Timestamp=' not in signature or '(runtime)' not in signature:
+            parser.error('Distribution requires a secure timestamp and hardened runtime.')
         entitlements = subprocess.run(['/usr/bin/codesign', '-d', '--entitlements', ':-', str(source)], capture_output=True, check=True).stdout
         if entitlements and plistlib.loads(entitlements).get('com.apple.security.get-task-allow', False):
             parser.error('Distribution payload must not enable get-task-allow.')
@@ -52,6 +58,9 @@ def main():
         plugins = work / 'Plugins'
         bundle = plugins / 'ProgramFeaturesInstaller.bundle'
         (bundle / 'Contents/MacOS').mkdir(parents=True)
+        (bundle / 'Contents/Resources').mkdir()
+        shutil.copy2(project / 'InstallerPlugin/Resources/CountriesXL_Logo.png',
+                     bundle / 'Contents/Resources/CountriesXL_Logo.png')
         plugin_info = {
             'CFBundleIdentifier': info['CFBundleIdentifier'] + '.installer',
             'CFBundleName': 'ProgramFeaturesInstaller',
@@ -63,6 +72,8 @@ def main():
             'InstallerSectionTitle': 'App management',
             'ManagedPreferencePaneIdentifier': info['CFBundleIdentifier'],
             'LSMinimumSystemVersion': minimum_os,
+            'NSHumanReadableCopyright': info.get('PFCopyright', '© 2026 CountriesXL.'),
+            'PFReleaseChannel': 'Development Beta',
         }
         with (bundle / 'Contents/Info.plist').open('wb') as file:
             plistlib.dump(plugin_info, file)
@@ -76,8 +87,9 @@ def main():
             '-bundle', f'-mmacosx-version-min={minimum_os}', '-framework', 'Cocoa',
             '-framework', 'InstallerPlugins', project / 'InstallerPlugin/PFInstallerSection.m',
             '-o', bundle / 'Contents/MacOS/ProgramFeaturesInstaller')
+        signing_args = ['--timestamp'] if args.application_identity else ['--timestamp=none']
         run('/usr/bin/codesign', '--force', '--sign', args.application_identity or '-',
-            '--options', 'runtime', bundle)
+            '--options', 'runtime', *signing_args, bundle)
         payload = work / 'Payload/Library/PreferencePanes'
         payload.mkdir(parents=True)
         shutil.copytree(source, payload / 'Program and Features.prefPane', symlinks=True)

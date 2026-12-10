@@ -250,7 +250,7 @@
     NSString *build = [bundle objectForInfoDictionaryKey:@"CFBundleVersion"] ?: @"Unknown";
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = @"About Program and Features";
-    alert.informativeText = [NSString stringWithFormat:@"Version %@ (%@)\n\nBrowse, open, and manage the applications installed on your Mac.\n\n%@", version, build, [bundle objectForInfoDictionaryKey:@"NSHumanReadableCopyright"] ?: @""];
+    alert.informativeText = [NSString stringWithFormat:@"Version %@ (%@) • Development Beta\n\nPre-release software under active development. Features may change and unexpected behavior may occur.\n\nBrowse, open, and manage the applications installed on your Mac.\n\n%@", version, build, [bundle objectForInfoDictionaryKey:@"PFCopyright"] ?: @"© 2026 CountriesXL."];
     alert.icon = [[NSImage alloc] initWithContentsOfFile:[bundle pathForResource:@"Program_and_Features" ofType:@"tiff"]];
     [alert beginSheetModalForWindow:self.mainView.window completionHandler:nil];
 }

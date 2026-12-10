@@ -2,6 +2,12 @@
 
 ## 1.0.1 — 2026-12-10
 
+### Development Beta
+
+- Added the CountriesXL logo, a branded installer banner, a development beta notice card, and copyright text.
+- Added development beta and copyright notices to About.
+- Required Developer ID Application and Developer ID Installer signing, notarization, stapling, and Gatekeeper validation in the release workflow.
+
 - Added GitHub release checking, cancellable installer downloads, and macOS Installer handoff.
 - Configured updates for TylerAustin7/Program-and-Features---macOS.
 - Added an About icon button showing the preference pane version and build.
@@ -15,7 +21,7 @@ Use **Check for Updates…**, then **Download and Install**. The package upgrade
 
 ### Distribution status
 
-The automated package is an unsigned development build and is not notarized. Developer ID Installer signing and Apple notarization remain necessary for a trusted public distribution build.
+Local development packages are unsigned and are not notarized. The release workflow requires configured Developer ID certificates and notarization credentials before it can publish a distributable installer. Mac App Store installer certificates cannot be used for this GitHub distribution.
 
 ### Screenshots
 
@@ -24,3 +30,5 @@ The screenshots show the real AppKit preference-pane view in a standalone captur
 ![List view](Screenshots/list.png)
 
 ![Grid view](Screenshots/grid.png)
+
+![CountriesXL installer plug-in](Screenshots/installer.png)

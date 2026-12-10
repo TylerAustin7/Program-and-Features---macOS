@@ -11,21 +11,55 @@ permissions:
 
 concurrency:
   group: release
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   release:
     runs-on: macos-latest
+    env:
+      APP_SIGNING_IDENTITY: ${{ vars.APP_SIGNING_IDENTITY }}
+      INSTALLER_SIGNING_IDENTITY: ${{ vars.INSTALLER_SIGNING_IDENTITY }}
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v6
+      - name: Configure distribution signing
+        env:
+          CERTIFICATES_P12: ${{ secrets.DEVELOPER_ID_CERTIFICATES_P12 }}
+          CERTIFICATES_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATES_PASSWORD }}
+          APPLE_ID: ${{ secrets.NOTARIZATION_APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.NOTARIZATION_APP_PASSWORD }}
+        run: |
+          if [[ -z "$CERTIFICATES_P12" || -z "$CERTIFICATES_PASSWORD" || -z "$APPLE_ID" || -z "$APPLE_PASSWORD" || -z "$APPLE_TEAM_ID" ]]; then
+            echo "::error::Configure the Developer ID certificates and notarization credentials documented in Packaging/README.md before publishing."
+            exit 1
+          fi
+          [[ "$APP_SIGNING_IDENTITY" == "Developer ID Application:"* ]]
+          [[ "$INSTALLER_SIGNING_IDENTITY" == "Developer ID Installer:"* ]]
+          printf '%s' "$CERTIFICATES_P12" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$KEYCHAIN_PASSWORD"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$RUNNER_TEMP/distribution.keychain-db"
+          security set-keychain-settings -lut 21600 "$RUNNER_TEMP/distribution.keychain-db"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$RUNNER_TEMP/distribution.keychain-db"
+          security import "$RUNNER_TEMP/distribution.p12" -k "$RUNNER_TEMP/distribution.keychain-db" -P "$CERTIFICATES_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -k "$KEYCHAIN_PASSWORD" "$RUNNER_TEMP/distribution.keychain-db"
+          security list-keychains -d user -s "$RUNNER_TEMP/distribution.keychain-db"
+          xcrun notarytool store-credentials release --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_PASSWORD" --keychain "$RUNNER_TEMP/distribution.keychain-db"
       - name: Build universal Release preference pane
         run: |
-          xcodebuild -project 'Program and Features.xcodeproj' -scheme 'Program and Features' -configuration Release -derivedDataPath build ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
-          codesign --force --deep --sign - 'build/Build/Products/Release/Program and Features.prefPane'
+          xcodebuild -project 'Program and Features.xcodeproj' -scheme 'Program and Features' -configuration Release -derivedDataPath build ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$APP_SIGNING_IDENTITY" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" ENABLE_HARDENED_RUNTIME=YES CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO OTHER_CODE_SIGN_FLAGS='--timestamp' build
       - name: Package and verify
         run: |
-          python3 Packaging/build-installer.py 'build/Build/Products/Release/Program and Features.prefPane'
+          python3 Packaging/build-installer.py 'build/Build/Products/Release/Program and Features.prefPane' --application-identity "$APP_SIGNING_IDENTITY" --installer-identity "$INSTALLER_SIGNING_IDENTITY"
           python3 Verification/run-checks.py 'build/Build/Products/Release/Program and Features.prefPane' 'dist/Program and Features.pkg'
+      - name: Notarize and validate
+        run: |
+          xcrun notarytool submit 'dist/Program and Features.pkg' --keychain-profile release --keychain "$RUNNER_TEMP/distribution.keychain-db" --wait --output-format json > "$RUNNER_TEMP/notarization.json"
+          python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["status"] == "Accepted" else 1)' "$RUNNER_TEMP/notarization.json"
+          xcrun stapler staple 'dist/Program and Features.pkg'
+          xcrun stapler validate 'dist/Program and Features.pkg'
+          pkgutil --check-signature 'dist/Program and Features.pkg'
+          spctl --assess --type install --verbose=2 'dist/Program and Features.pkg'
       - name: Prepare release assets
         run: |
           cp CHANGELOG.md Screenshots/*.png dist/
@@ -40,3 +74,8 @@ jobs:
           TAG="v$VERSION"
           gh release create "$TAG" --target "$GITHUB_SHA" --title "Program and Features $VERSION" --notes-file CHANGELOG.md --draft dist/*
           gh release edit "$TAG" --draft=false --latest
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/distribution.keychain-db" || true
+          rm -f "$RUNNER_TEMP/distribution.p12"

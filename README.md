@@ -18,7 +18,7 @@ Sign and notarize installer packages for public distribution as described in the
 
 ## License
 
-See [CHANGELOG.md](CHANGELOG.md) for release notes and screenshots. The release workflow builds a universal installer, runs the native regression checks, and attaches the package, screenshots, changelog, and SHA-256 checksums to a GitHub Release. The default automated package is an unsigned, unnotarized development build.
+See [CHANGELOG.md](CHANGELOG.md) for release notes and screenshots. The release workflow requires configured Developer ID signing and notarization credentials, builds and verifies a universal installer, and attaches the package, screenshots, changelog, and SHA-256 checksums to a GitHub Release. See [Packaging/README.md](Packaging/README.md) for credential configuration. The product is labeled Development Beta.
 
 ![Installed applications in list view](Screenshots/list.png)
 

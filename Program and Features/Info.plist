@@ -3,6 +3,10 @@
 <plist version="1.0">
 <dict>
 	<!-- GitHub owner/repository publishing numeric version tags and one universal .pkg per release. -->
+	<key>PFReleaseChannel</key>
+	<string>Development Beta</string>
+	<key>PFCopyright</key>
+	<string>© 2026 CountriesXL.</string>
 	<key>PFUpdateRepository</key>
 	<string>TylerAustin7/Program-and-Features---macOS</string>
 	<key>NSPrefPaneIconFile</key>

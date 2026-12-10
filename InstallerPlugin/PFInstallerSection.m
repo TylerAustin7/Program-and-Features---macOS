@@ -2,6 +2,15 @@
 #import <InstallerPlugins/InstallerPlugins.h>
 #import <errno.h>
 
+@interface PFInstallerBackgroundView : NSView
+@end
+@implementation PFInstallerBackgroundView
+- (void)drawRect:(NSRect)dirtyRect {
+    [NSColor.windowBackgroundColor setFill];
+    NSRectFill(dirtyRect);
+}
+@end
+
 @interface PFInstallerDocumentView : NSView
 @end
 @implementation PFInstallerDocumentView
@@ -21,9 +30,54 @@
 - (instancetype)initWithSection:(id)section {
     self = [super initWithSection:section];
     if (self) {
-        NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 520, 340)];
+        NSView *view = [[PFInstallerBackgroundView alloc] initWithFrame:NSMakeRect(0, 0, 520, 340)];
+        NSBundle *bundle = [NSBundle bundleForClass:PFInstallerPane.class];
+        NSView *brand = [[NSView alloc] init];
+        brand.wantsLayer = YES;
+        brand.layer.backgroundColor = NSColor.blackColor.CGColor;
+        brand.layer.cornerRadius = 12;
+        NSImage *logo = [[NSImage alloc] initWithContentsOfURL:[bundle URLForResource:@"CountriesXL_Logo" withExtension:@"png"]];
+        NSImageView *logoView = [NSImageView imageViewWithImage:logo ?: [[NSImage alloc] initWithSize:NSMakeSize(1, 1)]];
+        logoView.imageScaling = NSImageScaleProportionallyUpOrDown;
+        [logoView setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+        logoView.accessibilityLabel = @"CountriesXL";
+        logoView.translatesAutoresizingMaskIntoConstraints = NO;
+        [brand addSubview:logoView];
+        [NSLayoutConstraint activateConstraints:@[
+            [brand.heightAnchor constraintEqualToConstant:108],
+            [logoView.leadingAnchor constraintEqualToAnchor:brand.leadingAnchor constant:20],
+            [logoView.trailingAnchor constraintEqualToAnchor:brand.trailingAnchor constant:-20],
+            [logoView.topAnchor constraintEqualToAnchor:brand.topAnchor constant:20],
+            [logoView.bottomAnchor constraintEqualToAnchor:brand.bottomAnchor constant:-20]
+        ]];
+        NSTextField *betaTitle = [NSTextField labelWithString:@"DEVELOPMENT BETA"];
+        betaTitle.font = [NSFont systemFontOfSize:11 weight:NSFontWeightBold];
+        betaTitle.textColor = NSColor.secondaryLabelColor;
         NSTextField *heading = [NSTextField labelWithString:NSLocalizedString(@"Manage your installed apps", @"Installer heading")];
         heading.font = [NSFont systemFontOfSize:22 weight:NSFontWeightSemibold];
+        NSTextField *betaNotice = [NSTextField wrappingLabelWithString:NSLocalizedString(@"This is pre-release software under active development. Features may change and unexpected behavior may occur. Keep backups of important data and review app management actions before continuing.", @"Development beta notice")];
+        betaNotice.font = [NSFont systemFontOfSize:12];
+        [betaNotice setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+        NSBox *betaCard = [[NSBox alloc] init];
+        betaCard.boxType = NSBoxCustom;
+        betaCard.borderWidth = 1;
+        betaCard.borderColor = NSColor.separatorColor;
+        betaCard.fillColor = NSColor.controlBackgroundColor;
+        betaCard.cornerRadius = 8;
+        betaCard.contentViewMargins = NSMakeSize(12, 12);
+        NSStackView *betaContents = [NSStackView stackViewWithViews:@[betaTitle, betaNotice]];
+        betaContents.orientation = NSUserInterfaceLayoutOrientationVertical;
+        betaContents.alignment = NSLayoutAttributeLeading;
+        betaContents.spacing = 6;
+        betaContents.translatesAutoresizingMaskIntoConstraints = NO;
+        [betaCard.contentView addSubview:betaContents];
+        [NSLayoutConstraint activateConstraints:@[
+            [betaContents.leadingAnchor constraintEqualToAnchor:betaCard.contentView.leadingAnchor],
+            [betaContents.trailingAnchor constraintEqualToAnchor:betaCard.contentView.trailingAnchor],
+            [betaContents.topAnchor constraintEqualToAnchor:betaCard.contentView.topAnchor],
+            [betaContents.bottomAnchor constraintEqualToAnchor:betaCard.contentView.bottomAnchor],
+            [betaNotice.widthAnchor constraintEqualToAnchor:betaContents.widthAnchor]
+        ]];
         NSTextField *description = [NSTextField wrappingLabelWithString:NSLocalizedString(@"Program and Features provides app management in System Settings for everyone who uses this Mac.", @"Installer description")];
         NSTextField *features = [NSTextField wrappingLabelWithString:NSLocalizedString(@"• Find and search installed applications\n• Sort apps and switch between list and grid views\n• Open apps, reveal them in Finder, or repair their launch registration\n• Move apps to Trash with administrator authorization", @"Installer features")];
         NSTextField *instructions = [NSTextField wrappingLabelWithString:NSLocalizedString(@"After installation, quit and reopen System Settings, then select Program and Features.\n\nIf you have an older user-specific copy, back it up below to activate the newly installed version.", @"Installer instructions")];
@@ -34,7 +88,12 @@
         self.migrationNotice = [NSTextField wrappingLabelWithString:@""];
         self.backupButton = [NSButton buttonWithTitle:NSLocalizedString(@"Back Up Existing User Copy", @"Installer migration button") target:self action:@selector(backUpUserCopy:)];
         self.backupButton.accessibilityIdentifier = @"backUpExistingPane";
-        NSStackView *stack = [NSStackView stackViewWithViews:@[heading, description, features, instructions, self.migrationNotice, self.backupButton]];
+        NSString *version = bundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"";
+        NSString *copyright = bundle.infoDictionary[@"NSHumanReadableCopyright"] ?: @"© 2026 CountriesXL.";
+        NSTextField *footer = [NSTextField wrappingLabelWithString:[NSString stringWithFormat:@"Program and Features %@ • Development Beta\n%@", version, copyright]];
+        footer.font = [NSFont systemFontOfSize:11];
+        footer.textColor = NSColor.secondaryLabelColor;
+        NSStackView *stack = [NSStackView stackViewWithViews:@[brand, heading, description, betaCard, features, instructions, self.migrationNotice, self.backupButton, footer]];
         stack.orientation = NSUserInterfaceLayoutOrientationVertical;
         stack.alignment = NSLayoutAttributeLeading;
         stack.spacing = 18;
@@ -55,6 +114,10 @@
             [stack.topAnchor constraintEqualToAnchor:document.topAnchor constant:20],
             [stack.bottomAnchor constraintEqualToAnchor:document.bottomAnchor constant:-20],
             [document.widthAnchor constraintEqualToAnchor:scroll.contentView.widthAnchor],
+            [stack.widthAnchor constraintEqualToAnchor:scroll.contentView.widthAnchor constant:-40],
+            [brand.widthAnchor constraintEqualToAnchor:stack.widthAnchor],
+            [betaCard.widthAnchor constraintEqualToAnchor:stack.widthAnchor],
+            [footer.widthAnchor constraintEqualToAnchor:stack.widthAnchor],
             [self.migrationNotice.widthAnchor constraintEqualToAnchor:stack.widthAnchor],
             [description.widthAnchor constraintEqualToAnchor:stack.widthAnchor],
             [features.widthAnchor constraintEqualToAnchor:stack.widthAnchor],
