@@ -1,0 +1,6 @@
+/dist/
+/Packaging/__pycache__/
+.DS_Store
+xcuserdata/
+DerivedData/
+.build/
